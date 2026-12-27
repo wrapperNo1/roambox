@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.navigation
 
+import io.nekohasekai.sfa.compose.screen.autotunnel.AutoTunnelScreen
 import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
@@ -649,6 +650,16 @@ fun NavHost(
             popExitTransition = slideOutToRight,
         ) {
             ServiceSettingsScreen(navController = navController, serviceStatus = serviceStatus)
+        }
+
+        composable(
+            route = "settings/auto_tunnel",
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) {
+            AutoTunnelScreen(navController = navController)
         }
 
         composable(

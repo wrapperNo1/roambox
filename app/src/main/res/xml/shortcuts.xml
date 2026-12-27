@@ -8,6 +8,24 @@
         <intent
             android:action="android.intent.action.MAIN"
             android:targetClass="io.nekohasekai.sfa.ui.ShortcutActivity"
-            android:targetPackage="io.nekohasekai.sfa" />
+            android:targetPackage="io.github.wrapperno1.roambox" />
+    </shortcut>
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="auto_tunnel_start"
+        android:shortcutShortLabel="@string/auto_tunnel_shortcut_start">
+        <intent
+            android:action="io.github.wrapperno1.roambox.AUTO_TUNNEL_START"
+            android:targetClass="io.nekohasekai.sfa.autotunnel.AutoTunnelShortcutActivity"
+            android:targetPackage="io.github.wrapperno1.roambox" />
+    </shortcut>
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="auto_tunnel_stop"
+        android:shortcutShortLabel="@string/auto_tunnel_shortcut_stop">
+        <intent
+            android:action="io.github.wrapperno1.roambox.AUTO_TUNNEL_STOP"
+            android:targetClass="io.nekohasekai.sfa.autotunnel.AutoTunnelShortcutActivity"
+            android:targetPackage="io.github.wrapperno1.roambox" />
     </shortcut>
 </shortcuts>

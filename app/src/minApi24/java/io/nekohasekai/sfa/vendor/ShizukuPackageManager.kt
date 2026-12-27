@@ -72,4 +72,8 @@ object ShizukuPackageManager {
         @Suppress("UNCHECKED_CAST")
         slice.list as List<PackageInfo>
     }
+
+    /** Output of `cmd wifi status`, or null without Shizuku. */
+    suspend fun wifiStatus(): String? =
+        if (isAvailable() && checkPermission()) ShizukuPrivilegedServiceClient.getService().wifiStatus() else null
 }

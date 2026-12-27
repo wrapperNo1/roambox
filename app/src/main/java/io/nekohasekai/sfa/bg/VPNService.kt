@@ -26,7 +26,9 @@ class VPNService :
 
     private val service = BoxService(this, this)
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = service.onStartCommand()
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) =
+        // Android sets this action when it starts the service itself (always-on VPN).
+        service.onStartCommand(startedBySystem = intent?.action == SERVICE_INTERFACE)
 
     override fun onBind(intent: Intent): IBinder {
         val binder = super.onBind(intent)
@@ -60,7 +62,7 @@ class VPNService :
 
         val builder =
             Builder()
-                .setSession("sing-box")
+                .setSession("Roambox")
                 .setMtu(options.mtu)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

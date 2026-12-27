@@ -95,7 +95,7 @@ object Vendor : VendorInterface {
         onCropArea: ((QRCodeCropArea?) -> Unit)?,
     ): ImageAnalysis.Analyzer? = null
 
-    override val hasCustomUpdate = true
+    override val hasCustomUpdate = false
 
     override val updateSources = listOf(UpdateSource.GITHUB, UpdateSource.FDROID)
 

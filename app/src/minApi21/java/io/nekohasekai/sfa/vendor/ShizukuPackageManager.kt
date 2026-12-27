@@ -20,4 +20,7 @@ object ShizukuPackageManager {
     fun refresh() {}
 
     suspend fun getInstalledPackages(flags: Int): List<PackageInfo> = throw UnsupportedOperationException("Shizuku requires Android 7.0 or later")
+
+    /** Output of `cmd wifi status`, or null without Shizuku. */
+    suspend fun wifiStatus(): String? = null
 }

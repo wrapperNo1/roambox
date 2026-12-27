@@ -23,6 +23,9 @@ class ShizukuPrivilegedService : IShizukuService.Stub() {
         return ParceledListSlice(allPackages)
     }
 
+    override fun wifiStatus(): String =
+        ProcessBuilder("cmd", "wifi", "status").redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }
+
     override fun installPackage(apk: ParcelFileDescriptor?, size: Long, userId: Int) {
         if (apk == null) throw IOException("APK file descriptor is null")
         PrivilegedServiceUtils.installPackage(apk, size, userId)

@@ -85,6 +85,13 @@ object ProfileManager {
 
     suspend fun list(): List<Profile> = instance.profileDao().list()
 
+    /** For changes of the selected profile made outside the UI, so open screens reload. */
+    fun notifySelectionChanged() {
+        for (callback in callbacks.toList()) {
+            callback()
+        }
+    }
+
     private suspend fun onProfilesChanged() {
         UpdateProfileWork.reconfigureUpdater()
         for (callback in callbacks.toList()) {

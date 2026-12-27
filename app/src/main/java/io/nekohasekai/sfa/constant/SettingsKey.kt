@@ -60,6 +60,8 @@ object SettingsKey {
     const val TAILSCALE_SSH_DARK_CONFIG = "tailscale_ssh_dark_config"
     const val TAILSCALE_SSH_FONT_FOLLOW_THEME = "tailscale_ssh_font_follow_theme"
 
+    const val AUTO_TUNNEL_CONFIG = "auto_tunnel_config"
+
     // cache
     const val STARTED_BY_USER = "started_by_user"
     const val CACHED_UPDATE_INFO = "cached_update_info"

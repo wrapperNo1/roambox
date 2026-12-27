@@ -28,6 +28,7 @@ import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.sfa.Application
 import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.autotunnel.AutoTunnel
 import io.nekohasekai.sfa.compose.MainActivity
 import io.nekohasekai.sfa.constant.Action
 import io.nekohasekai.sfa.constant.Alert
@@ -43,6 +44,7 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -52,6 +54,9 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     companion object {
         private const val PROFILE_UPDATE_INTERVAL = 15L * 60 * 1000 // 15 minutes in milliseconds
         private const val TAG = "BoxService"
+
+        /** Status of the running tunnel service, for in-process observers such as auto-tunnel. */
+        val currentStatus = MutableStateFlow(Status.Stopped)
 
         @OptIn(DelicateCoroutinesApi::class)
         fun start() = GlobalScope.launch(Dispatchers.Main.immediate) {
@@ -81,7 +86,14 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     private val idleModeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val idleModeUpdates = Channel<Boolean>(Channel.UNLIMITED)
 
+    private var wasActive = false
+
     init {
+        status.observeForever {
+            // A newly created, idle instance must not overwrite the status of another one.
+            if (it != Status.Stopped) wasActive = true
+            if (wasActive) currentStatus.value = it
+        }
         idleModeScope.launch {
             for (idle in idleModeUpdates) {
                 if (idle) {
@@ -353,7 +365,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     @OptIn(DelicateCoroutinesApi::class)
     @Suppress("SameReturnValue")
-    internal fun onStartCommand(): Int {
+    internal fun onStartCommand(startedBySystem: Boolean = false): Int {
         if (status.value != Status.Stopped) return Service.START_NOT_STICKY
         status.value = Status.Starting
         notification.show(lastProfileName, R.string.status_starting)
@@ -374,6 +386,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         }
 
         GlobalScope.launch(Dispatchers.IO) {
+            if (startedBySystem && handOverToAutoTunnel()) return@launch
             Settings.startedByUser = true
             try {
                 Application.application.setupLibbox()
@@ -387,9 +400,27 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         return Service.START_NOT_STICKY
     }
 
+    /** Always-on VPN with auto-tunneling enabled: let auto-tunnel pick the tunnel, or none. */
+    private suspend fun handOverToAutoTunnel(): Boolean {
+        Settings.dataStore.initialize()
+        if (!AutoTunnel.load().enabled) return false
+        withContext(Dispatchers.Main) {
+            if (receiverRegistered) {
+                service.unregisterReceiver(receiver)
+                receiverRegistered = false
+            }
+            notification.close()
+            status.value = Status.Stopped
+            AutoTunnel.ensureRunning()
+            service.stopSelf()
+        }
+        return true
+    }
+
     internal fun onBind(): IBinder = binder
 
     internal fun onDestroy() {
+        if (wasActive) currentStatus.value = Status.Stopped
         idleModeUpdates.cancel()
         idleModeScope.cancel()
         binder.close()

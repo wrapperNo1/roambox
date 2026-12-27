@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose
 
+import io.nekohasekai.sfa.autotunnel.AutoTunnel
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentResolver
@@ -218,6 +219,10 @@ class MainActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            Settings.dataStore.initialize()
+            AutoTunnel.ensureRunning(this@MainActivity)
+        }
         ConfigurationCompat.getLocales(resources.configuration)[0]?.let { locale ->
             runCatching {
                 Libbox.setLocale(locale.toLanguageTag())
@@ -629,7 +634,7 @@ class MainActivity :
         }
 
         // Handle update check prompt dialog (shown only once on first launch)
-        var showUpdateCheckPrompt by remember { mutableStateOf(!Settings.updateCheckPrompted) }
+        var showUpdateCheckPrompt by remember { mutableStateOf(Vendor.hasCustomUpdate && !Settings.updateCheckPrompted) }
         if (showUpdateCheckPrompt) {
             AlertDialog(
                 onDismissRequest = {

@@ -9,4 +9,6 @@ interface IShizukuService {
     ParceledListSlice getInstalledPackages(int flags, int userId) = 1;
 
     void installPackage(in ParcelFileDescriptor apk, long size, int userId) = 2;
+
+    String wifiStatus() = 3;
 }
