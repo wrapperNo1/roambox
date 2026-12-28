@@ -1,6 +1,7 @@
 package io.nekohasekai.sfa.compose.navigation
 
 import io.nekohasekai.sfa.compose.screen.autotunnel.AutoTunnelScreen
+import io.nekohasekai.sfa.compose.screen.autotunnel.AutoTunnelWifiScreen
 import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
@@ -660,6 +661,16 @@ fun NavHost(
             popExitTransition = slideOutToRight,
         ) {
             AutoTunnelScreen(navController = navController)
+        }
+
+        composable(
+            route = "settings/auto_tunnel/wifi",
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) {
+            AutoTunnelWifiScreen(navController = navController)
         }
 
         composable(

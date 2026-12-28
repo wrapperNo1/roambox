@@ -34,6 +34,8 @@ data class AutoTunnelConfig(
     val wifiStopDelaySeconds: Int = 10,
     val delayOnAndroidAuto: Boolean = false,
     val startOnBoot: Boolean = false,
+    /** Leave the tunnel alone while another VPN app is connected. */
+    val respectOtherVpn: Boolean = false,
     val detection: WifiDetection = WifiDetection.DEFAULT,
 ) {
     companion object {

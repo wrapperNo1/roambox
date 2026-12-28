@@ -9,6 +9,8 @@ data class NetworkSnapshot(
     val ssid: String? = null,
     val bssid: String? = null,
     val captivePortal: Boolean = false,
+    /** Another app's VPN is connected. */
+    val otherVpn: Boolean = false,
 )
 
 sealed interface TunnelAction {
@@ -20,6 +22,7 @@ sealed interface TunnelAction {
 }
 
 enum class Reason {
+    OTHER_VPN,
     NO_NETWORK,
     NETWORK_TYPE_OFF,
     NETWORK_TYPE_PROFILE,
@@ -36,7 +39,14 @@ data class Decision(val action: TunnelAction, val reason: Reason)
 
 object AutoTunnelRules {
     /** [profiles] are the existing profile ids, in the order shown in the app. */
-    fun decide(config: AutoTunnelConfig, network: NetworkSnapshot, profiles: List<Long>): Decision = when (network.type) {
+    fun decide(config: AutoTunnelConfig, network: NetworkSnapshot, profiles: List<Long>): Decision =
+        if (config.respectOtherVpn && network.otherVpn) {
+            Decision(TunnelAction.Keep, Reason.OTHER_VPN)
+        } else {
+            forNetwork(config, network, profiles)
+        }
+
+    private fun forNetwork(config: AutoTunnelConfig, network: NetworkSnapshot, profiles: List<Long>): Decision = when (network.type) {
         NetworkType.NONE ->
             Decision(if (config.stopOnNoNetwork) TunnelAction.Stop else TunnelAction.Keep, Reason.NO_NETWORK)
 

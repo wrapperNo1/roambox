@@ -1,5 +1,18 @@
 package io.nekohasekai.sfa.autotunnel
 
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
+import io.nekohasekai.sfa.bg.BoxService
+import io.nekohasekai.sfa.constant.Status
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -30,7 +43,14 @@ class NetworkWatcher(private val context: Context, private val config: AutoTunne
 
     private val usesShell = config.detection == WifiDetection.SHIZUKU || config.detection == WifiDetection.ROOT
 
-    fun snapshots(): Flow<NetworkSnapshot> = raw().conflate().map { raw ->
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun snapshots(): Flow<NetworkSnapshot> = combine(physical(), otherVpn()) { network, otherVpn ->
+        network.copy(otherVpn = otherVpn)
+    }
+
+    // Switching Location on or off changes what can be read, so register again.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun physical(): Flow<NetworkSnapshot> = locationChanges().flatMapLatest { raw() }.conflate().map { raw ->
         if (raw.type != NetworkType.WIFI) {
             NetworkSnapshot(raw.type)
         } else {
@@ -39,6 +59,65 @@ class NetworkWatcher(private val context: Context, private val config: AutoTunne
             if (usesShell) delay(SHELL_INTERVAL)
             NetworkSnapshot(raw.type, ssid, bssid, raw.captivePortal)
         }
+    }
+
+    private fun locationChanges(): Flow<Unit> = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                trySend(Unit)
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(LocationManager.MODE_CHANGED_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        trySend(Unit)
+        awaitClose { context.unregisterReceiver(receiver) }
+    }
+
+    /**
+     * A VPN network while our tunnel is stopped belongs to another app. The wait covers our own
+     * VPN network lingering for a moment after the tunnel stops.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun otherVpn(): Flow<Boolean> {
+        if (!config.respectOtherVpn) return flowOf(false)
+        return combine(vpnPresent(), BoxService.currentStatus) { present, status -> present && status == Status.Stopped }
+            .distinctUntilChanged()
+            .transformLatest { other ->
+                if (other) delay(OTHER_VPN_CONFIRM)
+                emit(other)
+            }
+            .distinctUntilChanged()
+    }
+
+    private fun vpnPresent(): Flow<Boolean> = callbackFlow {
+        val connectivity = Application.connectivity
+        val networks = HashSet<Network>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                synchronized(networks) {
+                    networks.add(network)
+                    trySend(true)
+                }
+            }
+
+            override fun onLost(network: Network) {
+                synchronized(networks) {
+                    networks.remove(network)
+                    trySend(networks.isNotEmpty())
+                }
+            }
+        }
+        trySend(false)
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        connectivity.registerNetworkCallback(request, callback)
+        awaitClose { connectivity.unregisterNetworkCallback(callback) }
     }
 
     private fun raw(): Flow<Raw> = callbackFlow {
@@ -141,6 +220,7 @@ class NetworkWatcher(private val context: Context, private val config: AutoTunne
     companion object {
         private const val TAG = "NetworkWatcher"
         private const val SHELL_INTERVAL = 3_000L
+        private const val OTHER_VPN_CONFIRM = 3_000L
         private val CONNECTED_TO = Regex("""Wifi is connected to "(.*)"""")
         private val BSSID = Regex("""BSSID: ([0-9a-fA-F:]{17})""")
 

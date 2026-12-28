@@ -15,12 +15,16 @@ Settings > Auto-Tunnel.
 - Trusted Wi-Fi names or BSSIDs turn the tunnel off.
 - Map profiles to Wi-Fi names or BSSIDs. Exact BSSID beats exact name, which beats BSSID wildcard, then name wildcard; the longest pattern wins.
 - Wildcards (optional): `*`, `?`, `!` to exclude, `\` to escape.
-- Stop on no network, stop on captive portal, treat unusable Wi-Fi as mobile data, Wi-Fi stop delay, delay on Android Auto, start on boot.
+- A status card shows the current network, what was done and why, with one tap to trust the network.
+- Warnings when the Wi-Fi name cannot be read (permission, Location off, Shizuku, root) or battery optimization is on.
+- Optionally leaves another connected VPN app alone.
+- Stop on no network (after 8 seconds), stop on captive portal, treat unusable Wi-Fi as mobile data, Wi-Fi stop delay, delay on Android Auto, start on boot.
 - Wi-Fi name detection: default, legacy, Shizuku or root.
 - A manual on/off stays in effect until the device moves to a different network.
-- Quick Settings tile, launcher shortcuts, and Android Always-on VPN support.
+- Quick Settings tile, launcher shortcuts, a Turn off button on the notification, and Android Always-on VPN support.
 
-The behaviour follows the [Auto-Tunneling documentation of WG Tunnel](https://wgtunnel.com/docs/auto-tunneling/).
+The behaviour follows the [Auto-Tunneling documentation of WG Tunnel](https://wgtunnel.com/docs/auto-tunneling/),
+and the screen layout takes its cue from the [WG Tunnel app](https://github.com/wgtunnel/android).
 It is a new implementation and contains no WG Tunnel code.
 
 ## Credits

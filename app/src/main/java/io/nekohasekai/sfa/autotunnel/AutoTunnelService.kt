@@ -58,6 +58,10 @@ class AutoTunnelService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_DISABLE) {
+            AutoTunnel.setEnabled(this, false)
+            return START_NOT_STICKY
+        }
         showForeground(getString(R.string.auto_tunnel_waiting))
         if (job?.isActive != true) job = scope.launch { run() }
         return START_STICKY
@@ -97,10 +101,18 @@ class AutoTunnelService : Service() {
         val profiles = withContext(Dispatchers.IO) { ProfileManager.list() }.map { it.id }
         val decision = AutoTunnelRules.decide(config, network, profiles)
         AutoTunnel.state.value = network to decision
-        showForeground(describe(network, decision))
+        showForeground(describe(config, network, decision))
+        if (decision.reason == Reason.OTHER_VPN) {
+            // Apply the rules again once the other VPN has gone.
+            appliedKey = null
+            stoppedForDrop = false
+            return
+        }
         if (decision.action == TunnelAction.Keep) return
 
         if (network.type == NetworkType.NONE) {
+            // Networks often drop for a few seconds while switching.
+            delay(CONFIRM_DELAY - SETTLE_DELAY)
             if (!stoppedForDrop) {
                 profileBeforeDrop = Settings.selectedProfile.takeIf { BoxService.currentStatus.value != Status.Stopped }
                 stoppedForDrop = true
@@ -125,7 +137,12 @@ class AutoTunnelService : Service() {
         }
 
         var wait = 0L
-        if (decision.reason == Reason.TRUSTED_WIFI) wait = config.wifiStopDelaySeconds * 1000L
+        // A captive portal can flap, so only believe it is gone after a while.
+        val applied = appliedKey
+        if (applied != null && applied.captivePortal && !key.captivePortal && applied.ssid == key.ssid) {
+            wait = CONFIRM_DELAY
+        }
+        if (decision.reason == Reason.TRUSTED_WIFI) wait = maxOf(wait, config.wifiStopDelaySeconds * 1000L)
         if (config.delayOnAndroidAuto && NetworkWatcher.isAndroidAutoConnected(this)) {
             wait = maxOf(wait, ANDROID_AUTO_DELAY)
         }
@@ -165,7 +182,11 @@ class AutoTunnelService : Service() {
         BoxService.currentStatus.first { it == Status.Started || it == Status.Stopped }
     } ?: BoxService.currentStatus.value
 
-    private fun describe(network: NetworkSnapshot, decision: Decision): String {
+    private fun describe(config: AutoTunnelConfig, network: NetworkSnapshot, decision: Decision): String {
+        if (decision.reason == Reason.OTHER_VPN) return getString(R.string.auto_tunnel_reason_other_vpn)
+        if (network.type == NetworkType.WIFI && network.ssid == null && config.hasWifiRules) {
+            DetectionIssue.check(this, config.detection)?.let { return getString(it.message) }
+        }
         val name = when (network.type) {
             NetworkType.NONE -> getString(R.string.auto_tunnel_no_network)
             NetworkType.ETHERNET -> getString(R.string.auto_tunnel_ethernet)
@@ -192,6 +213,16 @@ class AutoTunnelService : Service() {
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
+            .addAction(
+                0,
+                getString(R.string.auto_tunnel_notification_stop),
+                PendingIntent.getService(
+                    this,
+                    1,
+                    Intent(this, AutoTunnelService::class.java).setAction(ACTION_DISABLE),
+                    PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setContentIntent(
                 PendingIntent.getActivity(
                     this,
@@ -226,5 +257,7 @@ class AutoTunnelService : Service() {
         private const val SETTLE_DELAY = 2_000L
         private const val ANDROID_AUTO_DELAY = 30_000L
         private const val STATUS_TIMEOUT = 15_000L
+        private const val CONFIRM_DELAY = 8_000L
+        private const val ACTION_DISABLE = "io.nekohasekai.sfa.autotunnel.DISABLE"
     }
 }

@@ -123,4 +123,13 @@ class WifiStatusParserTest {
     fun disconnected() {
         assertEquals(null to null, NetworkWatcher.parseStatus("Wifi is enabled\nWifi is not connected"))
     }
+
+    @Test
+    fun anotherVpnIsLeftAloneOnlyWhenAsked() {
+        val network = NetworkSnapshot(NetworkType.MOBILE, otherVpn = true)
+        val respecting = AutoTunnelRules.decide(AutoTunnelConfig(respectOtherVpn = true), network, listOf(1L))
+        assertEquals(Decision(TunnelAction.Keep, Reason.OTHER_VPN), respecting)
+        val ignoring = AutoTunnelRules.decide(AutoTunnelConfig(), network, listOf(1L))
+        assertEquals(TunnelAction.Start(1L), ignoring.action)
+    }
 }
